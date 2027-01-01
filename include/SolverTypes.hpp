@@ -49,6 +49,7 @@ namespace MPC_POMDP {
         bool converged = false;
         int iterations = 0;
         int objective_evals = 0;
+        int starts_evaluated = 1;
         double solve_time_sec = 0.0;
 
         bool isUsable() const {
@@ -56,6 +57,65 @@ namespace MPC_POMDP {
                    feasible && !gamma.empty();
         }
     };
+
+    /**
+     * @brief Shifts a horizon policy left by 1 step for rolling-horizon warm start.
+     *
+     * Maps step t <- prev[t+1] for t = 0 .. horizon-2, and fills step horizon-1
+     * either by repeating prev[horizon-1] (repeat_last == true) or with uniform 1/A.
+     * Returns an empty vector if prev_gamma does not match horizon * A or contains non-finite values.
+     */
+    inline std::vector<double> shiftPolicyForWarmStart(
+        const std::vector<double>& prev_gamma,
+        const int horizon,
+        const size_t A,
+        const bool repeat_last = true
+    ) {
+        if (horizon < 1 || A == 0 || prev_gamma.size() != static_cast<size_t>(horizon) * A) {
+            return {};
+        }
+        std::vector<double> shifted(static_cast<size_t>(horizon) * A, 0.0);
+        for (int t = 0; t < horizon - 1; ++t) {
+            double row_sum = 0.0;
+            for (size_t a = 0; a < A; ++a) {
+                const double v = prev_gamma[static_cast<size_t>(t + 1) * A + a];
+                if (!(v >= 0.0) || v > 1.0 + 1e-6) {
+                    return {};
+                }
+                const double clamped = (v < 0.0) ? 0.0 : (v > 1.0 ? 1.0 : v);
+                shifted[static_cast<size_t>(t) * A + a] = clamped;
+                row_sum += clamped;
+            }
+            if (row_sum <= 0.0) return {};
+            for (size_t a = 0; a < A; ++a) {
+                shifted[static_cast<size_t>(t) * A + a] /= row_sum;
+            }
+        }
+
+        const size_t last_off = static_cast<size_t>(horizon - 1) * A;
+        if (repeat_last) {
+            double row_sum = 0.0;
+            for (size_t a = 0; a < A; ++a) {
+                const double v = prev_gamma[last_off + a];
+                if (!(v >= 0.0) || v > 1.0 + 1e-6) {
+                    return {};
+                }
+                const double clamped = (v < 0.0) ? 0.0 : (v > 1.0 ? 1.0 : v);
+                shifted[last_off + a] = clamped;
+                row_sum += clamped;
+            }
+            if (row_sum <= 0.0) return {};
+            for (size_t a = 0; a < A; ++a) {
+                shifted[last_off + a] /= row_sum;
+            }
+        } else {
+            const double u = 1.0 / static_cast<double>(A);
+            for (size_t a = 0; a < A; ++a) {
+                shifted[last_off + a] = u;
+            }
+        }
+        return shifted;
+    }
 
     inline const char* toString(const ObjectiveSense sense) {
         switch (sense) {

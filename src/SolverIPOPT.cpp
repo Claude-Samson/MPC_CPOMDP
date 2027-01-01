@@ -201,7 +201,23 @@ namespace MPC_POMDP {
 		return feasibility_tol_;
 	}
 
+	void POMDPSolver_IPOPT::setEnableWarmStart(const bool enable) {
+		enable_warm_start_ = enable;
+	}
+
+	bool POMDPSolver_IPOPT::getEnableWarmStart() const {
+		return enable_warm_start_;
+	}
+
 	SolveResult POMDPSolver_IPOPT::solveStep(const SparseModel& model, const Belief& belief) const {
+		return solveStep(model, belief, {});
+	}
+
+	SolveResult POMDPSolver_IPOPT::solveStep(
+		const SparseModel& model,
+		const Belief& belief,
+		const std::vector<double>& initial_gamma
+	) const {
 		SolveResult res;
 		const auto t_start = std::chrono::steady_clock::now();
 
@@ -216,6 +232,9 @@ namespace MPC_POMDP {
 		SmartPtr<POMDP_NLP> mynlp = new POMDP_NLP(
 			model, belief, horizon_, epsilon_, sense_, use_exact_hessian_
 		);
+		if (!initial_gamma.empty()) {
+			mynlp->setInitialGuess(initial_gamma);
+		}
 		SmartPtr<IpoptApplication> app = IpoptApplicationFactory();
 
 		app->Options()->SetIntegerValue("print_level", print_level_);
@@ -343,8 +362,74 @@ namespace MPC_POMDP {
 		return res;
 	}
 
+	SolveResult POMDPSolver_IPOPT::solveStepMultiStart(
+		const SparseModel& model,
+		const Belief& belief,
+		const std::vector<double>& warm_start_gamma,
+		const int max_starts
+	) const {
+		const size_t model_S = model.getS();
+		const size_t model_A = model.getA();
+		if (model_S == 0 || model_A == 0 || !isValidBelief(belief, model_S)) {
+			SolveResult bad;
+			bad.status = SolverStatus::InvalidInput;
+			bad.message = "Invalid model dimensions or belief vector";
+			return bad;
+		}
+
+		const auto t_total_start = std::chrono::steady_clock::now();
+		const auto seeds = buildDeterministicMultiStartSeeds(
+			model, belief, horizon_, sense_, warm_start_gamma, max_starts
+		);
+
+		SolveResult best;
+		SolveResult last_failure;
+		int total_iters = 0;
+		int total_evals = 0;
+		int ran = 0;
+
+		for (const auto& seed : seeds) {
+			SolveResult cand = solveStep(model, belief, seed);
+			++ran;
+			total_iters += cand.iterations;
+			total_evals += cand.objective_evals;
+
+			if (isBetterSolveResult(cand, best, sense_)) {
+				best = std::move(cand);
+			} else if (!best.isUsable()) {
+				last_failure = std::move(cand);
+			}
+
+			if (max_cpu_time_ > 0.0) {
+				const double elapsed = std::chrono::duration<double>(
+					std::chrono::steady_clock::now() - t_total_start
+				).count();
+				if (elapsed >= max_cpu_time_) {
+					break;
+				}
+			}
+		}
+
+		SolveResult& out = best.isUsable() ? best : last_failure;
+		out.iterations = total_iters;
+		out.objective_evals = total_evals;
+		out.starts_evaluated = ran;
+		out.solve_time_sec = std::chrono::duration<double>(
+			std::chrono::steady_clock::now() - t_total_start
+		).count();
+		return out;
+	}
+
 	SolveResult POMDPSolver_IPOPT::solveStep(const Model& model, const Belief& belief) const {
-		return solveStep(convertDenseToSparse(model), belief);
+		return solveStep(convertDenseToSparse(model), belief, {});
+	}
+
+	SolveResult POMDPSolver_IPOPT::solveStep(
+		const Model& model,
+		const Belief& belief,
+		const std::vector<double>& initial_gamma
+	) const {
+		return solveStep(convertDenseToSparse(model), belief, initial_gamma);
 	}
 
 	void POMDPSolver_IPOPT::operator()(const SparseModel& model, const size_t init_state, Belief& belief) {
@@ -361,9 +446,12 @@ namespace MPC_POMDP {
 		int timestep = 0;
 		size_t curr_state = init_state;
 		double tot_cost = 0.0;
+		std::vector<double> warm_gamma;
 
 		while (!model.isTermination(curr_state)) {
-			last_step_result_ = solveStep(model, belief);
+			last_step_result_ = enable_warm_start_
+				? solveStep(model, belief, warm_gamma)
+				: solveStep(model, belief);
 
 			std::cout << "Step: " << timestep << std::endl;
 			std::cout << "Status: " << toString(last_step_result_.status)
@@ -382,6 +470,9 @@ namespace MPC_POMDP {
 			}
 
 			const std::vector<double>& gamma = last_step_result_.gamma;
+			if (enable_warm_start_) {
+				warm_gamma = shiftPolicyForWarmStart(gamma, horizon_, A, true);
+			}
 			const double cost_temp = last_step_result_.objective_value;
 
 			ofs << "Step: " << timestep << std::endl;

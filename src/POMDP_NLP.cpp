@@ -43,6 +43,19 @@ namespace MPC_POMDP {
 		b_ = b_in;
 	}
 
+	void POMDP_NLP::setInitialGuess(const std::vector<double>& x0) {
+		if (x0.empty()) {
+			initial_x_.clear();
+			return;
+		}
+		std::vector<double> clean;
+		if (sanitizeInitialPolicy(x0, horizon_, m_.getA(), clean)) {
+			initial_x_ = std::move(clean);
+		} else {
+			initial_x_.clear();
+		}
+	}
+
 	void POMDP_NLP::resetSolution() {
 		has_solution_ = false;
 		final_status_ = UNASSIGNED;
@@ -133,6 +146,13 @@ namespace MPC_POMDP {
 			return false;
 		}
 
+		if (initial_x_.size() == static_cast<size_t>(n)) {
+			for (Index i = 0; i < n; ++i) {
+				x[i] = initial_x_[static_cast<size_t>(i)];
+			}
+			return true;
+		}
+
 		// Uniform simplex starting point per time step: sum_a gamma_{t,a} == 1.
 		const double init_val = 1.0 / static_cast<double>(m_.getA());
 		for (Index i = 0; i < n; ++i) {
@@ -155,7 +175,7 @@ namespace MPC_POMDP {
 
 		++obj_eval_count_;
 		double raw_obj = 0.0;
-		if (!evaluateObjectiveAndGrad(m_, b_, horizon_, x, raw_obj, nullptr)) {
+		if (!evaluateObjectiveAndGrad(m_, b_, horizon_, x, raw_obj, nullptr, ws_)) {
 			return false;
 		}
 
@@ -176,7 +196,7 @@ namespace MPC_POMDP {
 		}
 
 		double raw_obj = 0.0;
-		if (!evaluateObjectiveAndGrad(m_, b_, horizon_, x, raw_obj, grad_f)) {
+		if (!evaluateObjectiveAndGrad(m_, b_, horizon_, x, raw_obj, grad_f, ws_)) {
 			return false;
 		}
 
@@ -205,7 +225,7 @@ namespace MPC_POMDP {
 		}
 
 		double vio_prob = 0.0;
-		if (!evaluateViolationAndGrad(m_, b_, horizon_, x, vio_prob, nullptr)) {
+		if (!evaluateViolationAndGrad(m_, b_, horizon_, x, vio_prob, nullptr, ws_)) {
 			return false;
 		}
 		g[0] = vio_prob;
@@ -259,7 +279,7 @@ namespace MPC_POMDP {
 
 		if (!x) return false;
 		double vio_prob = 0.0;
-		if (!evaluateViolationAndGrad(m_, b_, horizon_, x, vio_prob, values)) {
+		if (!evaluateViolationAndGrad(m_, b_, horizon_, x, vio_prob, values, ws_)) {
 			return false;
 		}
 
@@ -314,7 +334,7 @@ namespace MPC_POMDP {
 
 		// Only constraint 0 (violation prob) is nonlinear; equality constraints 1..H are linear.
 		return evaluateExactLagrangianHessian(
-			m_, b_, horizon_, sense_, x, obj_factor, lambda[0], values
+			m_, b_, horizon_, sense_, x, obj_factor, lambda[0], values, ws_
 		);
 	}
 

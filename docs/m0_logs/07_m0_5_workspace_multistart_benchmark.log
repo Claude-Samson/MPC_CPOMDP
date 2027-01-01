@@ -1,0 +1,34 @@
+
+=== Scenario: overtake.POMDP | S=2091 A=5 O=2091 nnz(T)=29643 H=5 eps=0.05 ===
+[BENCH] overtake/NLOPT/SparseModel+DenseBelief runs=20 ok=20 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=7.497ms P95=8.565ms P99=9.520ms Max=9.520ms | iters=13.000 evals=13.000 | obj=192.625500 vio=0.050000 simplex_res=9.87e-12 bound_viol=0.00e+00
+[BENCH] overtake/NLOPT/SparseModel+SparseBelief runs=20 ok=20 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=7.319ms P95=7.456ms P99=7.618ms Max=7.618ms | iters=13.000 evals=13.000 | obj=192.625500 vio=0.050000 simplex_res=9.87e-12 bound_viol=0.00e+00
+[BENCH] overtake/NLOPT/DenseModel+DenseBelief runs=3 ok=3 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=1570.152ms P95=1613.303ms P99=1613.303ms Max=1613.303ms | iters=32.000 evals=32.000 | obj=192.625500 vio=0.050000 simplex_res=3.91e-12 bound_viol=0.00e+00
+[BENCH] overtake/IPOPT-LM/SparseModel+DenseBelief runs=20 ok=0 feas_nc=20 infeas=0 timeout=0 fail=0 | P50=66.217ms P95=71.638ms P99=71.747ms Max=71.747ms | iters=38.000 evals=40.000 | obj=192.625506 vio=0.050000 simplex_res=3.00e-08 bound_viol=0.00e+00
+[BENCH] overtake/IPOPT-Exact/SparseModel+DenseBelief runs=20 ok=20 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=82.196ms P95=91.732ms P99=94.989ms Max=94.989ms | iters=17.000 evals=18.000 | obj=192.625499 vio=0.050000 simplex_res=1.36e-08 bound_viol=0.00e+00
+  [DIFF] SparseBelief vs DenseBelief: |d_obj|=0.000e+00, max|d_gamma|=0.000e+00
+  [DIFF] DenseModel vs SparseModel:   |d_obj|=2.130e-09, max|d_gamma|=1.550e-11
+  [DIFF] NLOPT vs IPOPT-LM:           |d_obj|=5.973e-06, max|d_gamma|=3.577e-01
+  [DIFF] IPOPT-LM vs IPOPT-Exact:     |d_obj|=6.807e-06, max|d_gamma|=5.657e-01
+
+=== Scenario: CDC19_overtake.POMDP | S=2448 A=9 O=1224 nnz(T)=45261 H=3 eps=0.05 ===
+[BENCH] CDC19_overtake/NLOPT/SparseModel runs=20 ok=20 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=95.730ms P95=251.968ms P99=469.073ms Max=469.073ms | iters=18.000 evals=18.000 | obj=16.608667 vio=0.000000 simplex_res=8.41e-10 bound_viol=0.00e+00
+[BENCH] CDC19_overtake/NLOPT-MultiStart4/SparseModel runs=5 ok=5 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=480.651ms P95=598.167ms P99=598.167ms Max=598.167ms | iters=75.000 evals=75.000 | obj=4.117931 vio=0.050000 simplex_res=6.12e-10 bound_viol=0.00e+00
+[BENCH] CDC19_overtake/IPOPT-LM/SparseModel runs=20 ok=20 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=111.971ms P95=243.592ms P99=270.560ms Max=270.560ms | iters=14.000 evals=15.000 | obj=4.117926 vio=0.050000 simplex_res=5.73e-08 bound_viol=0.00e+00
+  [DIFF] NLOPT-Single vs IPOPT-LM: |d_obj|=1.249e+01 | NLOPT-MS4 vs IPOPT-LM: |d_obj|=4.491e-06
+
+=== Scenario: CDC19_intersection.POMDP | S=7938 A=3 O=3969 nnz(T)=51054 H=3 eps=0.01 ===
+[BENCH] CDC19_intersection/NLOPT/SparseModel runs=20 ok=20 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=82.142ms P95=177.744ms P99=212.149ms Max=212.149ms | iters=10.000 evals=10.000 | obj=49.876619 vio=0.010000 simplex_res=6.46e-14 bound_viol=0.00e+00
+[BENCH] CDC19_intersection/IPOPT-LM/SparseModel runs=20 ok=20 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=427.066ms P95=572.252ms P99=798.259ms Max=798.259ms | iters=33.000 evals=34.000 | obj=51.794365 vio=0.010000 simplex_res=9.19e-09 bound_viol=0.00e+00
+[BENCH] CDC19_intersection/IPOPT-LM-MultiStart4/SparseModel runs=5 ok=5 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=1081.085ms P95=1235.548ms P99=1235.548ms Max=1235.548ms | iters=76.000 evals=81.000 | obj=51.794365 vio=0.010000 simplex_res=9.19e-09 bound_viol=0.00e+00
+  [DIFF] NLOPT vs IPOPT-Single: |d_obj|=1.918e+00 | NLOPT vs IPOPT-MS4: |d_obj|=1.918e+00
+
+=== Scenario: CDC19_merge.POMDP | S=15876 A=4 O=7938 nnz(T)=148176 H=3 eps=0.01 ===
+[BENCH] CDC19_merge/NLOPT/SparseModel runs=10 ok=10 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=537.387ms P95=1022.262ms P99=1022.262ms Max=1022.262ms | iters=18.000 evals=18.000 | obj=2621.999534 vio=0.010000 simplex_res=1.86e-09 bound_viol=0.00e+00
+[BENCH] CDC19_merge/IPOPT-LM/SparseModel runs=10 ok=10 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=1137.139ms P95=1365.351ms P99=1365.351ms Max=1365.351ms | iters=11.000 evals=12.000 | obj=2621.999555 vio=0.010000 simplex_res=1.26e-08 bound_viol=0.00e+00
+  [DIFF] NLOPT vs IPOPT-LM: |d_obj|=2.161e-05
+
+=== Scenario: Force_merge.POMDP | S=15876 A=4 O=7938 nnz(T)=148176 H=3 eps=0.01 ===
+[BENCH] Force_merge/NLOPT/SparseModel runs=10 ok=10 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=27.758ms P95=327.348ms P99=327.348ms Max=327.348ms | iters=18.000 evals=18.000 | obj=2975.961290 vio=0.000000 simplex_res=3.53e-09 bound_viol=0.00e+00
+[BENCH] Force_merge/NLOPT-MultiStart4/SparseModel runs=5 ok=5 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=68.407ms P95=118.653ms P99=118.653ms Max=118.653ms | iters=48.000 evals=48.000 | obj=2621.918200 vio=0.010000 simplex_res=1.75e-10 bound_viol=0.00e+00
+[BENCH] Force_merge/IPOPT-LM/SparseModel runs=10 ok=10 feas_nc=0 infeas=0 timeout=0 fail=0 | P50=41.481ms P95=165.227ms P99=165.227ms Max=165.227ms | iters=11.000 evals=12.000 | obj=2621.918246 vio=0.010000 simplex_res=2.00e-08 bound_viol=0.00e+00
+  [DIFF] NLOPT-Single vs IPOPT-LM: |d_obj|=3.540e+02 | NLOPT-MS4 vs IPOPT-LM: |d_obj|=4.619e-05

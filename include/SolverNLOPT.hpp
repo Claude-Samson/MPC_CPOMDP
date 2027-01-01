@@ -63,11 +63,35 @@ namespace MPC_POMDP {
 			void setFeasibilityTolerance(double tol);
 			double getFeasibilityTolerance() const;
 
+			void setEnableWarmStart(bool enable) { enable_warm_start_ = enable; }
+			bool getEnableWarmStart() const { return enable_warm_start_; }
+
 			/**
 			 * @brief Solves a single MPC optimization step for the given model and belief.
 			 */
 			template<typename M, typename B>
 			SolveResult solveStep(const M& model, const B& belief) const;
+
+			/**
+			 * @brief Solves a single MPC optimization step with an optional warm-start policy guess.
+			 */
+			template<typename M, typename B>
+			SolveResult solveStep(
+				const M& model,
+				const B& belief,
+				const std::vector<double>& initial_gamma
+			) const;
+
+			/**
+			 * @brief Deterministic multi-start optimization for non-convex H >= 2 models.
+			 */
+			template<typename M, typename B>
+			SolveResult solveStepMultiStart(
+				const M& model,
+				const B& belief,
+				const std::vector<double>& warm_start_gamma = {},
+				int max_starts = 4
+			) const;
 
 			/**
 			 * @brief Rolling-horizon episode execution (backward-compatible entry point).
@@ -91,6 +115,7 @@ namespace MPC_POMDP {
 			int max_eval_ = 2000;
 			double max_time_ = 0.0;
 			double feasibility_tol_ = 1e-5;
+			bool enable_warm_start_ = true;
 
 			SolveResult last_step_result_;
 			bool last_episode_succeeded_ = false;
@@ -106,6 +131,7 @@ namespace MPC_POMDP {
 				ObjectiveSense sense;
 				int obj_evals;
 				bool numerical_error;
+				ObjectiveWorkspace ws;
 			};
 
 			template<typename M>
@@ -136,6 +162,15 @@ namespace MPC_POMDP {
 
 	template<typename M, typename B>
 	SolveResult POMDPSolver_NLOPT::solveStep(const M& model, const B& belief) const {
+		return solveStep(model, belief, {});
+	}
+
+	template<typename M, typename B>
+	SolveResult POMDPSolver_NLOPT::solveStep(
+		const M& model,
+		const B& belief,
+		const std::vector<double>& initial_gamma
+	) const {
 		SolveResult res;
 		const auto t_start = std::chrono::steady_clock::now();
 
@@ -150,7 +185,9 @@ namespace MPC_POMDP {
 		const Belief dense_belief = toDenseBelief(belief);
 		const size_t n = static_cast<size_t>(horizon_) * model_A;
 
-		OptimizerData<M> OD{model, dense_belief, epsilon_, horizon_, sense_, 0, false};
+		OptimizerData<M> OD{model, dense_belief, epsilon_, horizon_, sense_, 0, false, ObjectiveWorkspace{}};
+		OD.ws.prepare(model_S, model_A, horizon_, model.getDiscount());
+		OD.ws.prepareViolationCache(model);
 		EqConData<M> eqcon_data{model, horizon_, 0};
 
 		nlopt::opt opt(nlopt::LD_SLSQP, static_cast<unsigned int>(n));
@@ -172,7 +209,10 @@ namespace MPC_POMDP {
 			opt.set_maxtime(max_time_);
 		}
 
-		std::vector<double> gamma(n, 1.0 / static_cast<double>(model_A));
+		std::vector<double> gamma;
+		if (initial_gamma.empty() || !sanitizeInitialPolicy(initial_gamma, horizon_, model_A, gamma)) {
+			gamma.assign(n, 1.0 / static_cast<double>(model_A));
+		}
 		double opt_val = 0.0;
 		nlopt::result nlopt_status = nlopt::FAILURE;
 		bool threw_roundoff = false;
@@ -210,8 +250,8 @@ namespace MPC_POMDP {
 
 		double true_obj = 0.0;
 		double true_vio = 0.0;
-		const bool obj_ok = evaluateObjectiveAndGrad(model, dense_belief, horizon_, gamma.data(), true_obj, nullptr);
-		const bool vio_ok = evaluateViolationAndGrad(model, dense_belief, horizon_, gamma.data(), true_vio, nullptr);
+		const bool obj_ok = evaluateObjectiveAndGrad(model, dense_belief, horizon_, gamma.data(), true_obj, nullptr, OD.ws);
+		const bool vio_ok = evaluateViolationAndGrad(model, dense_belief, horizon_, gamma.data(), true_vio, nullptr, OD.ws);
 		if (!obj_ok || !vio_ok) {
 			res.status = SolverStatus::NumericalError;
 			res.message = "Non-finite objective or constraint evaluation on returned iterate";
@@ -272,6 +312,66 @@ namespace MPC_POMDP {
 	}
 
 	template<typename M, typename B>
+	SolveResult POMDPSolver_NLOPT::solveStepMultiStart(
+		const M& model,
+		const B& belief,
+		const std::vector<double>& warm_start_gamma,
+		const int max_starts
+	) const {
+		const size_t model_S = model.getS();
+		const size_t model_A = model.getA();
+		if (model_S == 0 || model_A == 0 || !isValidBelief(belief, model_S)) {
+			SolveResult bad;
+			bad.status = SolverStatus::InvalidInput;
+			bad.message = "Invalid model dimensions or belief vector";
+			return bad;
+		}
+
+		const auto t_total_start = std::chrono::steady_clock::now();
+		const Belief dense_belief = toDenseBelief(belief);
+		const auto seeds = buildDeterministicMultiStartSeeds(
+			model, dense_belief, horizon_, sense_, warm_start_gamma, max_starts
+		);
+
+		SolveResult best;
+		SolveResult last_failure;
+		int total_iters = 0;
+		int total_evals = 0;
+		int ran = 0;
+
+		for (const auto& seed : seeds) {
+			SolveResult cand = solveStep(model, dense_belief, seed);
+			++ran;
+			total_iters += cand.iterations;
+			total_evals += cand.objective_evals;
+
+			if (isBetterSolveResult(cand, best, sense_)) {
+				best = std::move(cand);
+			} else if (!best.isUsable()) {
+				last_failure = std::move(cand);
+			}
+
+			if (max_time_ > 0.0) {
+				const double elapsed = std::chrono::duration<double>(
+					std::chrono::steady_clock::now() - t_total_start
+				).count();
+				if (elapsed >= max_time_) {
+					break;
+				}
+			}
+		}
+
+		SolveResult& out = best.isUsable() ? best : last_failure;
+		out.iterations = total_iters;
+		out.objective_evals = total_evals;
+		out.starts_evaluated = ran;
+		out.solve_time_sec = std::chrono::duration<double>(
+			std::chrono::steady_clock::now() - t_total_start
+		).count();
+		return out;
+	}
+
+	template<typename M, typename B>
 	void POMDPSolver_NLOPT::operator()(const M& model, const size_t init_state, B& belief) {
 		S = model.getS();
 		A = model.getA();
@@ -286,9 +386,12 @@ namespace MPC_POMDP {
 		int timestep = 0;
 		size_t curr_state = init_state;
 		double tot_cost = 0.0;
+		std::vector<double> warm_gamma;
 
 		while (!model.isTermination(curr_state)) {
-			last_step_result_ = solveStep(model, belief);
+			last_step_result_ = enable_warm_start_
+				? solveStep(model, belief, warm_gamma)
+				: solveStep(model, belief);
 
 			std::cout << "Step: " << timestep << std::endl;
 			std::cout << "Status: " << toString(last_step_result_.status)
@@ -307,6 +410,9 @@ namespace MPC_POMDP {
 			}
 
 			const std::vector<double>& gamma = last_step_result_.gamma;
+			if (enable_warm_start_) {
+				warm_gamma = shiftPolicyForWarmStart(gamma, horizon_, A, true);
+			}
 			const double cost_temp = last_step_result_.objective_value;
 
 			ofs << "Step: " << timestep << std::endl;
@@ -366,7 +472,7 @@ namespace MPC_POMDP {
 
 		double raw_obj = 0.0;
 		double* grad_ptr = grad.empty() ? nullptr : grad.data();
-		if (!evaluateObjectiveAndGrad(bm->model, bm->belief, bm->horizon, gamma.data(), raw_obj, grad_ptr)) {
+		if (!evaluateObjectiveAndGrad(bm->model, bm->belief, bm->horizon, gamma.data(), raw_obj, grad_ptr, bm->ws)) {
 			bm->numerical_error = true;
 			throw std::runtime_error("Non-finite value in objective evaluation");
 		}
@@ -386,7 +492,7 @@ namespace MPC_POMDP {
 
 		double vio_prob = 0.0;
 		double* grad_ptr = grad.empty() ? nullptr : grad.data();
-		if (!evaluateViolationAndGrad(bm->model, bm->belief, bm->horizon, gamma.data(), vio_prob, grad_ptr)) {
+		if (!evaluateViolationAndGrad(bm->model, bm->belief, bm->horizon, gamma.data(), vio_prob, grad_ptr, bm->ws)) {
 			bm->numerical_error = true;
 			throw std::runtime_error("Non-finite value in violation constraint evaluation");
 		}

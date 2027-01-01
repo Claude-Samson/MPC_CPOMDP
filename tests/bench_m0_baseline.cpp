@@ -179,9 +179,11 @@ int main(int argc, char** argv) {
         POMDPSolver_IPOPT ipopt_lm(3, 0.05, ObjectiveSense::MinimizeCost);
 
         const Stats sn = runBench("CDC19_overtake/NLOPT/SparseModel", 20, [&] { return nlopt_s.solveStep(sm, b); });
+        const Stats sn_ms = runBench("CDC19_overtake/NLOPT-MultiStart4/SparseModel", 5, [&] { return nlopt_s.solveStepMultiStart(sm, b, {}, 4); });
         const Stats si = runBench("CDC19_overtake/IPOPT-LM/SparseModel", 20, [&] { return ipopt_lm.solveStep(sm, b); });
         std::cout << std::scientific << std::setprecision(3)
-                  << "  [DIFF] NLOPT vs IPOPT-LM: |d_obj|=" << std::fabs(sn.obj - si.obj)
+                  << "  [DIFF] NLOPT-Single vs IPOPT-LM: |d_obj|=" << std::fabs(sn.obj - si.obj)
+                  << " | NLOPT-MS4 vs IPOPT-LM: |d_obj|=" << std::fabs(sn_ms.obj - si.obj)
                   << std::defaultfloat << std::endl;
     }
 
@@ -202,8 +204,10 @@ int main(int argc, char** argv) {
 
         const Stats sn = runBench("CDC19_intersection/NLOPT/SparseModel", 20, [&] { return nlopt_s.solveStep(sm, b); });
         const Stats si = runBench("CDC19_intersection/IPOPT-LM/SparseModel", 20, [&] { return ipopt_lm.solveStep(sm, b); });
+        const Stats si_ms = runBench("CDC19_intersection/IPOPT-LM-MultiStart4/SparseModel", 5, [&] { return ipopt_lm.solveStepMultiStart(sm, b, {}, 4); });
         std::cout << std::scientific << std::setprecision(3)
-                  << "  [DIFF] NLOPT vs IPOPT-LM: |d_obj|=" << std::fabs(sn.obj - si.obj)
+                  << "  [DIFF] NLOPT vs IPOPT-Single: |d_obj|=" << std::fabs(sn.obj - si.obj)
+                  << " | NLOPT vs IPOPT-MS4: |d_obj|=" << std::fabs(sn.obj - si_ms.obj)
                   << std::defaultfloat << std::endl;
     }
 
@@ -245,9 +249,11 @@ int main(int argc, char** argv) {
         POMDPSolver_IPOPT ipopt_lm(3, 0.01, ObjectiveSense::MinimizeCost);
 
         const Stats sn = runBench("Force_merge/NLOPT/SparseModel", 10, [&] { return nlopt_s.solveStep(sm, b); });
+        const Stats sn_ms = runBench("Force_merge/NLOPT-MultiStart4/SparseModel", 5, [&] { return nlopt_s.solveStepMultiStart(sm, b, {}, 4); });
         const Stats si = runBench("Force_merge/IPOPT-LM/SparseModel", 10, [&] { return ipopt_lm.solveStep(sm, b); });
         std::cout << std::scientific << std::setprecision(3)
-                  << "  [DIFF] NLOPT vs IPOPT-LM: |d_obj|=" << std::fabs(sn.obj - si.obj)
+                  << "  [DIFF] NLOPT-Single vs IPOPT-LM: |d_obj|=" << std::fabs(sn.obj - si.obj)
+                  << " | NLOPT-MS4 vs IPOPT-LM: |d_obj|=" << std::fabs(sn_ms.obj - si.obj)
                   << std::defaultfloat << std::endl;
     }
 

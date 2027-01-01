@@ -61,15 +61,45 @@ namespace MPC_POMDP {
 			void setFeasibilityTolerance(double tol);
 			double getFeasibilityTolerance() const;
 
+			void setEnableWarmStart(bool enable);
+			bool getEnableWarmStart() const;
+
 			/**
 			 * @brief Solves a single MPC step for a given SparseModel and belief.
 			 */
 			SolveResult solveStep(const SparseModel& model, const Belief& belief) const;
 
 			/**
+			 * @brief Solves a single MPC step with an optional warm-start policy guess.
+			 */
+			SolveResult solveStep(
+				const SparseModel& model,
+				const Belief& belief,
+				const std::vector<double>& initial_gamma
+			) const;
+
+			/**
+			 * @brief Deterministic multi-start optimization for non-convex H >= 2 models.
+			 * Evaluates up to max_starts deterministic interior-simplex seeds (warm-start,
+			 * uniform, objective-greedy, violation-safest, and vertex-biased seeds) and
+			 * returns the best feasible solution.
+			 */
+			SolveResult solveStepMultiStart(
+				const SparseModel& model,
+				const Belief& belief,
+				const std::vector<double>& warm_start_gamma = {},
+				int max_starts = 4
+			) const;
+
+			/**
 			 * @brief Solves a single MPC step for a dense Model (converts internally to SparseModel).
 			 */
 			SolveResult solveStep(const Model& model, const Belief& belief) const;
+			SolveResult solveStep(
+				const Model& model,
+				const Belief& belief,
+				const std::vector<double>& initial_gamma
+			) const;
 
 			/**
 			 * @brief Rolling-horizon episode execution (backward-compatible entry point).
@@ -94,6 +124,7 @@ namespace MPC_POMDP {
 			bool use_exact_hessian_ = false;
 			int print_level_ = 0;
 			double feasibility_tol_ = 1e-5;
+			bool enable_warm_start_ = true;
 
 			SolveResult last_step_result_;
 			bool last_episode_succeeded_ = false;

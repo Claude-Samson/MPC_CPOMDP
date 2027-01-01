@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "IpTNLP.hpp"
+#include "CPOMDPObjective.hpp"
 #include "SparseModel.hpp"
 #include "DefTypes.hpp"
 #include "SolverTypes.hpp"
@@ -30,6 +31,12 @@ namespace MPC_POMDP {
 		 * @brief Explicitly updates the owned belief copy for rolling-horizon re-solves.
 		 */
 		void setBelief(const Belief& b_in);
+
+		/**
+		 * @brief Sets an optional warm-start initial guess (sanitized to the simplex);
+		 * passing an empty vector resets to uniform 1/A starting point.
+		 */
+		void setInitialGuess(const std::vector<double>& x0);
 
 		/**
 		 * @brief Resets stored solution buffers before an optimization run.
@@ -145,6 +152,8 @@ namespace MPC_POMDP {
 		double epsilon_;
 		ObjectiveSense sense_;
 		bool use_exact_hessian_;
+		std::vector<double> initial_x_;
+		mutable ObjectiveWorkspace ws_;
 
 		// Stored solution from finalize_solution (no global file I/O race).
 		bool has_solution_ = false;

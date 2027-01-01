@@ -75,3 +75,17 @@
    - `DenseModel` vs `SparseModel`：`|d_obj| = 2.130e-09`，`max|d_gamma| = 1.550e-11`（修复前为 `1.31e-4`），且 `SparseModel` 单步求解快 **323 倍**（6.44 ms vs 2,081.89 ms）。
 2. **原始示例完整回合 Smoke（`run_overtake`）**：
    - 9 步到达终止态 `E`，每步状态均为 `Success (NLOPT_SUCCESS)`，单步耗时 3.64 ms – 28.96 ms，进程退出码 `0`。
+
+---
+
+## 6. M0.5 专项优化对照（Workspace 复用 + Warm Start + 确定性 Multi-Start）
+
+> 来源：[07_m0_5_workspace_multistart_benchmark.log](m0_logs/07_m0_5_workspace_multistart_benchmark.log)（同容器 `mpc-cpomdp-dev:ubuntu24.04`，Release `-O3 -DNDEBUG -march=native -fopenmp`；Release / Debug / ASan+UBSan 4/4 CTest 100% 通过）
+
+| 场景 | 对比项 | 单起点（Uniform） | 确定性 Multi-Start（4 起点） | IPOPT-LM 参考 | 改善效果 |
+|---|---|---:|---:|---:|---|
+| `CDC19_overtake` ($S=2{,}448$) | NLOPT 目标值 / 差异 | `16.608667` (`|d|=12.49`) | **`4.117931`** (`|d|=4.49e-6`) | `4.117926` | 彻底消除 12.49 非凸局部极小值差距，归一化残差 `6.12e-10` |
+| `Force_merge` ($S=15{,}876$) | NLOPT 目标值 / 差异 | `2975.961290` (`|d|=354.0`) | **`2621.918200`** (`|d|=4.62e-5`) | `2621.918246` | 彻底消除 354.0 非凸差距，P50 仅 `68.41 ms`，归一化残差 `1.75e-10` |
+| `Force_merge` ($S=15{,}876$) | NLOPT 单起点 P50 | `475.78 ms`（M0）→ **`27.76 ms`**（M0.5） | `68.41 ms` | `41.48 ms` | `ObjectiveWorkspace` + 违规索引缓存消除热路径分配与全状态扫描 |
+| `overtake` ($S=2{,}091$) | DenseModel / IPOPT-LM P50 | Dense `2081.9→1570.2 ms` (-24.6%)；IPOPT-LM `97.1→66.2 ms` (-31.8%) | — | `66.22 ms` | 数值位级一致（`SparseBelief vs DenseBelief` `|d|=0.0`） |
+
