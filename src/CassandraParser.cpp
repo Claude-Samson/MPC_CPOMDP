@@ -213,7 +213,7 @@ namespace MPC_POMDP {
         if (ids.size() == 1) {
             try {
                 return std::stoul(ids[0]);
-            } catch (std::invalid_argument) {}
+            } catch (const std::invalid_argument &) {}
         }
 
         for (size_t i = 0; i < ids.size(); ++i)
@@ -311,7 +311,7 @@ namespace MPC_POMDP {
                     // Parse next line
                     v = parseVector(lines_.at(++i_), D3);
                 } else {
-                    std::runtime_error("Parsing error: wrong number of arguments in '" + str + "'");
+                    throw std::runtime_error("Parsing error: wrong number of arguments in '" + str + "'");
                 }
                 for (const auto d1 : d1v)
                     for (const auto a : av)
@@ -406,7 +406,7 @@ namespace MPC_POMDP {
                     for (const auto a : av)
                         for (const auto s1 : s1v) {
                             const double p = Sparse_T[a].coeff(s, s1);
-                            if (checkDifferentSmall(0.0, val) && checkDifferentSmall(0.0, p) )
+                            if (val != 0.0 && p != 0.0)
                                 Sparse_R.coeffRef(s, a) += val * p;
                         }
                 break;

@@ -1,71 +1,49 @@
 #ifndef MPC_POMDP_UTILS_HEADER_FILE
 #define MPC_POMDP_UTILS_HEADER_FILE
 
+#include <cmath>
+#include <stdexcept>
+#include <type_traits>
+
 #include "DefTypes.hpp"
 #include "Model.hpp"
 
 namespace MPC_POMDP {
+
     /**
-     * @brief Creates a new belief reflecting changes after an action 
+     * @brief Explicit outcome for Bayesian belief update.
+     */
+    enum class BeliefUpdateStatus {
+        Success,        ///< Valid normalized belief produced
+        NullOutput,     ///< Output pointer was null
+        InvalidInput,   ///< Dimension mismatch, out-of-range action/obs, or negative/non-finite input belief
+        ZeroLikelihood  ///< Observation likelihood P(o | b, a) == 0 (or non-finite/underflowed)
+    };
+
+    /**
+     * @brief Creates a new unnormalized belief reflecting changes after an action
      * and observation for a particular Model.
      *
-     * This function writes directly into the provided Belief pointer. It assumes
-     * that the pointer points to a correctly sized Belief. It does a basic nullptr
-     * check.
-     *
-     * This function will not normalize the output, nor is guaranteed
-     * to return a non-completely-zero vector.
-     *
-     * @tparam M Type of the model (dense/sparse)
-     * @tparam B Type of the belief (dense/spare)
-     * @param model The model used to update the belief.
-     * @param b The old belief.
-     * @param a The action taken during the transition.
-     * @param o The observation registered.
-     * @param bRet The output belief.
+     * Aliasing-safe (bRet may alias &b).
      */
     template<typename M, typename B>
-    void updateBeliefUnnormalized(const M & model, const B & b, 
+    void updateBeliefUnnormalized(const M & model, const B & b,
         const size_t a, const size_t o, B * bRet) {
-        
+
         if (!bRet) return;
 
-        auto & br = *bRet;
-        
-        br = model.getObservationFunction(a).col(o).cwiseProduct((b.transpose() * model.getTransitionFunction(a)).transpose());
-
-        // Iteratively update the belief         
-        // const size_t S = model.getS();
-        // for ( size_t s1 = 0; s1 < S; ++s1 ) {
-        //     double sum = 0.0;
-        //     for ( size_t s = 0; s < S; ++s )
-        //         sum += model.getTransitionProbability(s,a,s1) * b[s];
-
-        //     br[s1] = model.getObservationProbability(s1,a,o) * sum;
-        // }
-        
+        B tmp = model.getObservationFunction(a).col(o).cwiseProduct(
+            (b.transpose() * model.getTransitionFunction(a)).transpose()
+        );
+        *bRet = std::move(tmp);
     }
 
     /**
-     * @brief Creates a new belief reflecting changes after an action 
+     * @brief Creates a new unnormalized belief reflecting changes after an action
      * and observation for a particular Model.
-     *
-     * This function needs to create a new belief since modifying a belief
-     * in place is not possible. This is because each cell update for the
-     * new belief requires all values from the previous belief.
-     *
-     * This function will not normalize the output, nor is guaranteed
-     * to return a non-completely-zero vector.
-     *
-     * @tparam M Type of the model (dense/sparse)
-     * @tparam B Type of the belief (dense/spare)
-     * @param model The model used to update the belief.
-     * @param b The old belief.
-     * @param a The action taken during the transition.
-     * @param o The observation registered.
      */
     template<typename M, typename B>
-    B updateBeliefUnnormalized(const M & model, const B & b, 
+    B updateBeliefUnnormalized(const M & model, const B & b,
         const size_t a, const size_t o) {
         B br(model.getS());
         updateBeliefUnnormalized(model, b, a, o, &br);
@@ -73,70 +51,110 @@ namespace MPC_POMDP {
     }
 
     /**
-     * @brief Creates a new belief reflecting changes after an action 
-     * and observation for a particular Model.
+     * @brief Safe Bayesian belief update with explicit status reporting.
      *
-     * This function writes directly into the provided Belief pointer. It assumes
-     * that the pointer points to a correctly sized Belief. It does a basic nullptr
-     * check.
-     *
-     * NOTE: This function assumes that the update and the normalization are
-     * possible, i.e. that from the input belief and action it is possible to
-     * receive the input observation.
-     *
-     * If that cannot be guaranteed, use the updateBeliefUnnormalized()
-     * function and do the normalization yourself (and check for it).
-     *
-     * @tparam M Type of the model (dense/sparse)
-     * @tparam B Type of the belief (dense/spare)
-     * @param model The model used to update the belief.
-     * @param b The old belief.
-     * @param a The action taken during the transition.
-     * @param o The observation registered.
-     * @param bRet The output belief.
+     * Guarantees:
+     * - Never divides by zero or writes NaN/Inf into *bRet.
+     * - On failure, *bRet is left unmodified.
+     * - Aliasing-safe (bRet may point to b).
+     * - On success, *bRet is finite, non-negative, and sums to 1.
      */
     template<typename M, typename B>
-    void updateBelief(const M & model, const B & b, const size_t a, 
+    BeliefUpdateStatus tryUpdateBelief(const M & model, const B & b, const size_t a,
         const size_t o, B * bRet) {
-        if (!bRet) return;
+        if (!bRet) return BeliefUpdateStatus::NullOutput;
 
-        updateBeliefUnnormalized(model, b, a, o, bRet);
+        const size_t S = model.getS();
+        if (S == 0 || static_cast<size_t>(b.size()) != S || a >= model.getA() || o >= model.getO()) {
+            return BeliefUpdateStatus::InvalidInput;
+        }
 
-        auto & br = *bRet;
-        br /= br.sum();
+        // Validate input belief finiteness and non-negativity.
+        if constexpr (std::is_same_v<B, Belief>) {
+            for (Eigen::Index i = 0; i < b.size(); ++i) {
+                const double v = b(i);
+                if (!std::isfinite(v) || v < 0.0) {
+                    return BeliefUpdateStatus::InvalidInput;
+                }
+            }
+        } else {
+            for (typename B::InnerIterator it(b); it; ++it) {
+                const double v = it.value();
+                if (!std::isfinite(v) || v < 0.0) {
+                    return BeliefUpdateStatus::InvalidInput;
+                }
+            }
+        }
+
+        B tmp(static_cast<Eigen::Index>(S));
+        updateBeliefUnnormalized(model, b, a, o, &tmp);
+
+        double norm = 0.0;
+        if constexpr (std::is_same_v<B, Belief>) {
+            for (Eigen::Index i = 0; i < tmp.size(); ++i) {
+                double v = tmp(i);
+                if (!std::isfinite(v)) return BeliefUpdateStatus::ZeroLikelihood;
+                if (v < 0.0) {
+                    if (v < -1e-12) return BeliefUpdateStatus::InvalidInput;
+                    v = 0.0;
+                    tmp(i) = 0.0;
+                }
+                norm += v;
+            }
+        } else {
+            for (typename B::InnerIterator it(tmp); it; ++it) {
+                const double v = it.value();
+                if (!std::isfinite(v)) return BeliefUpdateStatus::ZeroLikelihood;
+                if (v < 0.0) {
+                    if (v < -1e-12) return BeliefUpdateStatus::InvalidInput;
+                } else {
+                    norm += v;
+                }
+            }
+        }
+
+        if (!std::isfinite(norm) || norm <= 0.0) {
+            return BeliefUpdateStatus::ZeroLikelihood;
+        }
+
+        tmp /= norm;
+        if constexpr (std::is_same_v<B, SparseBelief>) {
+            tmp.prune(0.0, 0.0);
+        }
+
+        *bRet = std::move(tmp);
+        return BeliefUpdateStatus::Success;
     }
 
     /**
-     * @brief Creates a new belief reflecting changes after an action 
-     * and observation for a particular Model.
-     *
-     * This function needs to create a new belief since modifying a belief
-     * in place is not possible. This is because each cell update for the
-     * new belief requires all values from the previous belief.
-     *
-     * NOTE: This function assumes that the update and the normalization are
-     * possible, i.e. that from the input belief and action it is possible to
-     * receive the input observation.
-     *
-     * If that cannot be guaranteed, use the updateBeliefUnnormalized()
-     * function and do the normalization yourself (and check for it).
-     *
-     * @tparam M Type of the model (dense/sparse)
-     * @tparam B Type of the belief (dense/spare)
-     * @param model The model used to update the belief.
-     * @param b The old belief.
-     * @param a The action taken during the transition.
-     * @param o The observation registered.
+     * @brief Updates and normalizes belief, throwing on invalid input or zero-likelihood
+     * observation instead of silently producing NaN.
      */
     template<typename M, typename B>
-    B updateBelief(const M & model, const B & b, const size_t a, 
+    void updateBelief(const M & model, const B & b, const size_t a,
+        const size_t o, B * bRet) {
+        if (!bRet) return;
+
+        const BeliefUpdateStatus status = tryUpdateBelief(model, b, a, o, bRet);
+        if (status == BeliefUpdateStatus::InvalidInput) {
+            throw std::invalid_argument("updateBelief received invalid belief, action, or observation");
+        }
+        if (status == BeliefUpdateStatus::ZeroLikelihood) {
+            throw std::runtime_error("updateBelief encountered zero-likelihood observation (normalization sum <= 0)");
+        }
+    }
+
+    /**
+     * @brief Returns updated normalized belief, throwing on invalid input or zero-likelihood.
+     */
+    template<typename M, typename B>
+    B updateBelief(const M & model, const B & b, const size_t a,
         const size_t o) {
         B br(model.getS());
         updateBelief(model, b, a, o, &br);
         return br;
-    }    
+    }
 
 }
-
 
 #endif

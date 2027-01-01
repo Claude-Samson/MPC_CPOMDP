@@ -1,0 +1,29 @@
+=== Probe: original POMDP_NLP::eval_grad_f (ASan+UBSan build) ===
+Command: ASAN_OPTIONS=detect_leaks=0 /tmp/probe_asan grad_f
+--- stdout+stderr begin ---
+[probe] mode=eval_grad_f
+=================================================================
+==947==ERROR: AddressSanitizer: alloc-dealloc-mismatch (operator new [] vs operator delete) on 0x5030000001f0
+    #0 0x7b144cb735e8 in operator delete(void*, unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164
+    #1 0x7b144c5dbaf9 in MPC_POMDP::POMDP_NLP::eval_grad_f(int, double const*, bool, double*) /tmp/orig_repo_copy/src/POMDP_NLP.cpp:217
+    #2 0x5c34013f48c2 in mode_grad_f /tmp/probe_orig_bugs.cpp:51
+    #3 0x5c34013f7ba5 in main /tmp/probe_orig_bugs.cpp:156
+    #4 0x7b144b2ab1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: f4b9688e06e5cbd9a4d6ce8cb3c53d639fc8db42)
+    #5 0x7b144b2ab28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: f4b9688e06e5cbd9a4d6ce8cb3c53d639fc8db42)
+    #6 0x5c34013e62e4 in _start (/tmp/probe_asan+0xd62e4) (BuildId: dabbe788bc27a025db9badf76bcdd5451b059553)
+
+0x5030000001f0 is located 0 bytes inside of 32-byte region [0x5030000001f0,0x503000000210)
+allocated by thread T0 here:
+    #0 0x7b144cb726c8 in operator new[](unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:98
+    #1 0x7b144c5da8ef in MPC_POMDP::POMDP_NLP::eval_grad_f(int, double const*, bool, double*) /tmp/orig_repo_copy/src/POMDP_NLP.cpp:196
+    #2 0x5c34013f48c2 in mode_grad_f /tmp/probe_orig_bugs.cpp:51
+    #3 0x5c34013f7ba5 in main /tmp/probe_orig_bugs.cpp:156
+    #4 0x7b144b2ab1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: f4b9688e06e5cbd9a4d6ce8cb3c53d639fc8db42)
+    #5 0x7b144b2ab28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: f4b9688e06e5cbd9a4d6ce8cb3c53d639fc8db42)
+    #6 0x5c34013e62e4 in _start (/tmp/probe_asan+0xd62e4) (BuildId: dabbe788bc27a025db9badf76bcdd5451b059553)
+
+SUMMARY: AddressSanitizer: alloc-dealloc-mismatch ../../../../src/libsanitizer/asan/asan_new_delete.cpp:164 in operator delete(void*, unsigned long)
+==947==HINT: if you don't care about these errors you may set ASAN_OPTIONS=alloc_dealloc_mismatch=0
+==947==ABORTING
+--- stdout+stderr end ---
+exit_code=1

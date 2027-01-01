@@ -1,0 +1,73 @@
+=== Command 1: cmake -S /tmp/orig_repo_raw -B /tmp/orig_build_raw ===
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found Boost: /usr/lib/x86_64-linux-gnu/cmake/Boost-1.83.0/BoostConfig.cmake (found version "1.83.0") found components: program_options 
+-- Found NLOPT: /usr/include (found version "2.7.1") 
+-- Found IPOPT: /usr/include/coin (found version "3.11.9") 
+-- Looking for sgemm_
+-- Looking for sgemm_ - not found
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+-- Looking for sgemm_
+-- Looking for sgemm_ - found
+-- Found BLAS: /usr/lib/x86_64-linux-gnu/libblas.so  
+-- Configuring done (0.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/orig_build_raw
+=== cmake configure exit code: 0 ===
+=== Command 2: cmake --build /tmp/orig_build_raw -j4 ===
+[ 15%] Building CXX object CMakeFiles/MPC_POMDP.dir/src/POMDP_NLP.cpp.o
+[ 15%] Building CXX object CMakeFiles/MPC_POMDP.dir/src/Model.cpp.o
+[ 15%] Building CXX object CMakeFiles/MPC_POMDP.dir/src/IO.cpp.o
+[ 15%] Building CXX object CMakeFiles/MPC_POMDP.dir/src/CassandraParser.cpp.o
+In file included from /usr/include/coin/IpJournalist.hpp:15,
+                 from /usr/include/coin/IpException.hpp:13,
+                 from /usr/include/coin/IpTNLP.hpp:14,
+                 from /tmp/orig_repo_raw/include/POMDP_NLP.hpp:4,
+                 from /tmp/orig_repo_raw/src/POMDP_NLP.cpp:1:
+/usr/include/coin/IpSmartPtr.hpp:18:4: error: #error "don't have header file for stddef"
+   18 | #  error "don't have header file for stddef"
+      |    ^~~~~
+In file included from /usr/include/c++/13/cassert:44,
+                 from /tmp/orig_repo_raw/src/POMDP_NLP.cpp:3:
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp: In member function 'virtual bool MPC_POMDP::POMDP_NLP::get_bounds_info(Ipopt::Index, Ipopt::Number*, Ipopt::Number*, Ipopt::Index, Ipopt::Number*, Ipopt::Number*)':
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp:76:16: warning: comparison of integer expressions of different signedness: 'Ipopt::Index' {aka 'int'} and 'size_t' {aka 'long unsigned int'} [-Wsign-compare]
+   76 |       assert(n == horizon_ * m_.getA());
+      |              ~~^~~~~~~~~~~~~~~~~~~~~~~
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp: In member function 'virtual bool MPC_POMDP::POMDP_NLP::eval_f(Ipopt::Index, const Ipopt::Number*, bool, Ipopt::Number&)':
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp:154:16: warning: comparison of integer expressions of different signedness: 'Ipopt::Index' {aka 'int'} and 'size_t' {aka 'long unsigned int'} [-Wsign-compare]
+  154 |       assert(n == horizon_*m_.getA());
+      |              ~~^~~~~~~~~~~~~~~~~~~~~
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp: In member function 'virtual bool MPC_POMDP::POMDP_NLP::eval_grad_f(Ipopt::Index, const Ipopt::Number*, bool, Ipopt::Number*)':
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp:194:16: warning: comparison of integer expressions of different signedness: 'Ipopt::Index' {aka 'int'} and 'size_t' {aka 'long unsigned int'} [-Wsign-compare]
+  194 |       assert(n == horizon_*m_.getA());
+      |              ~~^~~~~~~~~~~~~~~~~~~~~
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp: In member function 'virtual bool MPC_POMDP::POMDP_NLP::eval_g(Ipopt::Index, const Ipopt::Number*, bool, Ipopt::Index, Ipopt::Number*)':
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp:237:16: warning: comparison of integer expressions of different signedness: 'Ipopt::Index' {aka 'int'} and 'size_t' {aka 'long unsigned int'} [-Wsign-compare]
+  237 |       assert(n == horizon_*m_.getA());
+      |              ~~^~~~~~~~~~~~~~~~~~~~~
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp: In member function 'virtual bool MPC_POMDP::POMDP_NLP::eval_jac_g(Ipopt::Index, const Ipopt::Number*, bool, Ipopt::Index, Ipopt::Index, Ipopt::Index*, Ipopt::Index*, Ipopt::Number*)':
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp:291:16: warning: comparison of integer expressions of different signedness: 'Ipopt::Index' {aka 'int'} and 'size_t' {aka 'long unsigned int'} [-Wsign-compare]
+  291 |       assert(n == horizon_*m_.getA());
+      |              ~~^~~~~~~~~~~~~~~~~~~~~
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp:311:36: warning: comparison of integer expressions of different signedness: 'Ipopt::Index' {aka 'int'} and 'size_t' {aka 'long unsigned int'} [-Wsign-compare]
+  311 |             for(Index col = 0; col < m_.getA(); col++) {
+      |                                ~~~~^~~~~~~~~~~
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp: In member function 'bool MPC_POMDP::POMDP_NLP::eval_g(Ipopt::Index, const Ipopt::Number*, Ipopt::Index, Ipopt::Number*)':
+/tmp/orig_repo_raw/src/POMDP_NLP.cpp:528:16: warning: comparison of integer expressions of different signedness: 'Ipopt::Index' {aka 'int'} and 'size_t' {aka 'long unsigned int'} [-Wsign-compare]
+  528 |       assert(n == horizon_*m_.getA());
+      |              ~~^~~~~~~~~~~~~~~~~~~~~
+/tmp/orig_repo_raw/src/CassandraParser.cpp: In member function 'size_t MPC_POMDP::CassandraParser::extractIDs(const std::string&, IDMap&)':
+/tmp/orig_repo_raw/src/CassandraParser.cpp:216:27: warning: catching polymorphic type 'class std::invalid_argument' by value [-Wcatch-value=]
+  216 |             } catch (std::invalid_argument) {}
+      |                           ^~~~~~~~~~~~~~~~
+gmake[2]: *** [CMakeFiles/MPC_POMDP.dir/build.make:118: CMakeFiles/MPC_POMDP.dir/src/POMDP_NLP.cpp.o] Error 1
+gmake[2]: *** Waiting for unfinished jobs....
+gmake[1]: *** [CMakeFiles/Makefile2:99: CMakeFiles/MPC_POMDP.dir/all] Error 2
+gmake: *** [Makefile:91: all] Error 2
+=== cmake build exit code: 2 ===

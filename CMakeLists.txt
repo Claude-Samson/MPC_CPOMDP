@@ -10,92 +10,127 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-if (NOT WIN32)
-    add_definitions(
-        -Wall
-        -Wextra
-    )
+if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
+
+option(ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(ENABLE_OPENMP "Enable OpenMP support" ON)
+option(ENABLE_MARCH_NATIVE "Enable -march=native in Release builds" ON)
+option(BUILD_TESTING "Build and register M0 CTest unit tests" ON)
 
 ##############################
 ##       Dependencies       ##
 ##############################
 
-# set(BOOST_VERSION_REQUIRED 1.59)
-# set(EIGEN_VERSION_REQUIRED 3.2.92)
-
 find_package(Boost COMPONENTS program_options REQUIRED)
-include_directories(SYSTEM ${Boost_INCLUDE_DIRS})
-
-find_package(Eigen3 COMPONENTS program_options REQUIRED)
-include_directories(SYSTEM ${EIGEN3_INCLUDE_DIR})
+find_package(Eigen3 REQUIRED)
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${PROJECT_SOURCE_DIR}")
 
 find_package(NLOPT REQUIRED)
-if ( NOT NLOPT_FOUND)
-	message(STATUS "This project requires the NLOPT library, and will not be compiled.")
-	return()
+if (NOT NLOPT_FOUND)
+    message(FATAL_ERROR "This project requires the NLOPT library.")
 endif()
-include_directories(SYSTEM ${NLOPT_INCLUDE_DIRS})
 
-#set(IPOPT_INCLUDE_DIRs /home/kaiwen/CoinIpopt/build/include/coin/*)
-#find_package(IPOPT PATHS /home/kaiwen/CoinIpopt/* NO_DEFAULT_PATH)
 find_package(IPOPT REQUIRED)
-if ( NOT IPOPT_FOUND)
-	message(STATUS "This project requires the IPOPT library, and will not be compiled.")
-	return()
+if (NOT IPOPT_FOUND)
+    message(FATAL_ERROR "This project requires the IPOPT library.")
 endif()
-include_directories(SYSTEM ${IPOPT_INCLUDE_DIRS})
-
-#find_package(MKL REQUIRED)
-#if ( NOT MKL_FOUND)
-#	message(STATUS "This project requires the MKL library, and will not be compiled.")
-#	return()
-#endif()
-#include_directories(SYSTEM ${MKL_INCLUDE_DIRS})
 
 find_package(BLAS REQUIRED)
-if ( NOT BLAS_FOUND)
-	message(STATUS "This project requires the BLAS library, and will not be compiled.")
-	return()
+if (NOT BLAS_FOUND)
+    message(FATAL_ERROR "This project requires the BLAS library.")
 endif()
-include_directories(SYSTEM ${BLAS_INCLUDE_DIRS})
+
+if (ENABLE_OPENMP)
+    find_package(OpenMP)
+endif()
 
 ##############################
-##          Flags           ##
+##      Project Library     ##
 ##############################
 
-#Flags for using MKL library
-#add_definitions(-DMKL_LP64 -m64)
-#add_definitions(-DEIGEN_USE_MKL_ALL)
-#add_definitions(-lmkl_intel_ilp64 -lmkl_intel_thread -lmkl_core)
-#add_definitions(-liomp5 -lpthread -lm -ldl)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
 
-#add_definitions(-O3 -std=c++17 -lnlopt -lm -march=native -fopenmp -DNDEBUG)
-add_definitions(-O3 -std=c++17 -lnlopt -lIpopt -lm -march=native -fopenmp)
-
-##############################
-##      Project Start       ##
-##############################
-
-# Add library directories
-include_directories("${PROJECT_SOURCE_DIR}/include")
-
-set(EXECUTABLE_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/bin)
-set(LIBRARY_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/lib)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-
-file(GLOB_RECURSE SRC_LIB ${PROJECT_SOURCE_DIR}/src/*.cpp ${PROJECT_SOURCE_DIR}/include/*.hpp)
+file(GLOB_RECURSE SRC_LIB
+    ${PROJECT_SOURCE_DIR}/src/*.cpp
+    ${PROJECT_SOURCE_DIR}/include/*.hpp
+)
 
 add_library(${PROJECT_NAME} SHARED ${SRC_LIB})
-target_link_libraries(${PROJECT_NAME} ${NLOPT_LIBRARIES} ${IPOPT_LIBRARIES} ${BLAS_LIBRARIES} ${Boost_LIBRARIES} ${EIGEN3_LIBRARIES}) 
 
-file(GLOB files ${PROJECT_SOURCE_DIR}/tests/*.cpp)
+target_include_directories(${PROJECT_NAME}
+    PUBLIC
+        "${PROJECT_SOURCE_DIR}/include"
+    SYSTEM PUBLIC
+        ${Boost_INCLUDE_DIRS}
+        ${EIGEN3_INCLUDE_DIR}
+        ${NLOPT_INCLUDE_DIRS}
+        ${IPOPT_INCLUDE_DIRS}
+        ${BLAS_INCLUDE_DIRS}
+)
 
-foreach(f ${files})
-GET_FILENAME_COMPONENT(fname ${f} NAME_WE )
-add_executable(${fname} ${f} )
-#set_property(TARGET ${fname} PROPERTY CXX_STANDARD 17)
-target_link_libraries(${fname} ${PROJECT_NAME} ${NLOPT_LIBRARIES} ${IPOPT_LIBRARIES} ${BLAS_LIBRARIES} ${Boost_LIBRARIES} ${EIGEN3_LIBRARIES})
+if (IPOPT_DEFINITIONS)
+    target_compile_options(${PROJECT_NAME} PUBLIC ${IPOPT_DEFINITIONS})
+endif()
+if (NLOPT_DEFINITIONS)
+    target_compile_options(${PROJECT_NAME} PUBLIC ${NLOPT_DEFINITIONS})
+endif()
+
+if (NOT WIN32)
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra)
+endif()
+
+if (CMAKE_BUILD_TYPE STREQUAL "Release" AND ENABLE_MARCH_NATIVE AND NOT ENABLE_SANITIZERS)
+    target_compile_options(${PROJECT_NAME} PUBLIC -march=native)
+endif()
+
+if (ENABLE_SANITIZERS)
+    target_compile_options(${PROJECT_NAME} PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer -g)
+    target_link_options(${PROJECT_NAME} PUBLIC -fsanitize=address,undefined)
+endif()
+
+target_link_libraries(${PROJECT_NAME}
+    PUBLIC
+        ${NLOPT_LIBRARIES}
+        ${IPOPT_LIBRARIES}
+        ${BLAS_LIBRARIES}
+        ${Boost_LIBRARIES}
+        m
+)
+
+if (ENABLE_OPENMP AND OpenMP_CXX_FOUND)
+    target_link_libraries(${PROJECT_NAME} PUBLIC OpenMP::OpenMP_CXX)
+endif()
+
+##############################
+##   Original Example Bins  ##
+##############################
+
+file(GLOB example_files ${PROJECT_SOURCE_DIR}/tests/*.cpp)
+
+foreach(f ${example_files})
+    get_filename_component(fname ${f} NAME_WE)
+    add_executable(${fname} ${f})
+    target_link_libraries(${fname} PRIVATE ${PROJECT_NAME})
 endforeach()
+
+##############################
+##     M0 CTest Test Suite  ##
+##############################
+
+if (BUILD_TESTING)
+    include(CTest)
+    enable_testing()
+
+    file(GLOB unit_test_files ${PROJECT_SOURCE_DIR}/tests/unit/test_*.cpp)
+    foreach(tf ${unit_test_files})
+        get_filename_component(tname ${tf} NAME_WE)
+        add_executable(${tname} ${tf})
+        target_link_libraries(${tname} PRIVATE ${PROJECT_NAME})
+        add_test(NAME ${tname} COMMAND ${tname})
+        set_tests_properties(${tname} PROPERTIES TIMEOUT 30)
+    endforeach()
+endif()
