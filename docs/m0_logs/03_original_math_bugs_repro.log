@@ -1,0 +1,69 @@
+======================================================================
+=== Case: eval_h ===
+Command: (cd /tmp/probe_run_eval_h && ASAN_OPTIONS=detect_leaks=0 /tmp/probe_asan eval_h) 
+--- stdout+stderr begin ---
+[probe] mode=eval_h n=6 m=4
+Start evaluating h
+probe_asan: /tmp/orig_repo_copy/src/POMDP_NLP.cpp:379: virtual bool MPC_POMDP::POMDP_NLP::eval_h(Ipopt::Index, const Ipopt::Number*, bool, Ipopt::Number, Ipopt::Index, const Ipopt::Number*, bool, Ipopt::Index, Ipopt::Index*, Ipopt::Index*, Ipopt::Number*): Assertion `n == 4' failed.
+environment: line 35:   951 Aborted                 (core dumped) ASAN_OPTIONS=detect_leaks=0 /tmp/probe_asan eval_h
+--- stdout+stderr end ---
+exit_code=134
+
+======================================================================
+=== Case: nlopt ===
+Command: (cd /tmp/probe_run_nlopt && ASAN_OPTIONS=detect_leaks=0 timeout 60 /tmp/probe_asan nlopt) 
+--- stdout+stderr begin ---
+[probe] mode=nlopt A=2 H=3 mismatch
+Step: 0
+Computational time for this step is : 0.000941
+[probe] solver finished; results.POMDP:
+Step: 0
+Cost: 0.5
+0.5 0.5 0.5 0.5 0.5 0.5 
+A: 1 S: 1 O: 0
+Belief: 
+S: 1 B: 1
+
+--- stdout+stderr end ---
+exit_code=0
+
+======================================================================
+=== Case: eval_g ===
+Command: (cd /tmp/probe_run_eval_g && ASAN_OPTIONS=detect_leaks=0 /tmp/probe_asan eval_g) 
+--- stdout+stderr begin ---
+[probe] mode=eval_g 10 violation states x 5e-7
+[probe] belief sum=1 true violation mass=5e-6
+[probe] eval_g g[0]=0 g[1]=1
+--- stdout+stderr end ---
+exit_code=0
+
+======================================================================
+=== Case: belief ===
+Command: (cd /tmp/probe_run_belief && ASAN_OPTIONS=detect_leaks=0 /tmp/probe_asan belief) 
+--- stdout+stderr begin ---
+[probe] mode=updateBelief zero-likelihood observation
+[probe] out[0]=-nan isnan=1 out[1]=-nan isnan=1 sum=-nan
+--- stdout+stderr end ---
+exit_code=0
+
+======================================================================
+=== Case: ipopt_ma27 ===
+Command: (cd /tmp/probe_run_ipopt_ma27 && timeout 60 /tmp/probe_release ipopt) 
+--- stdout+stderr begin ---
+[probe] mode=SolverIPOPT hardcoded ma27
+Exception of type: OPTION_INVALID in file "IpAlgBuilder.cpp" at line 321:
+ Exception message: Selected linear solver MA27 not available.
+Tried to obtain MA27 from shared library "libhsl.so", but the following error occured:
+libhsl.so: cannot open shared object file: No such file or directory
+
+EXIT: Invalid option encountered.
+
+
+*** The problem FAILED!
+-12
+Step: 0
+Computational time for this step is : 0.000109
+[probe] SolverIPOPT returned normally
+--- stdout+stderr end ---
+exit_code=0
+
