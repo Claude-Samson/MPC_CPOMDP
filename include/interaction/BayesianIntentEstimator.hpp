@@ -6,9 +6,11 @@
 #include <unordered_map>
 #include <vector>
 
+#include "decision/BehaviorAction.hpp"
 #include "interaction/AgentSelection.hpp"
 #include "interaction/IntentBelief.hpp"
 #include "interaction/InteractionScene.hpp"
+#include "interaction/ResponseModel.hpp"
 
 namespace MPC_POMDP::interaction {
 
@@ -43,6 +45,12 @@ namespace MPC_POMDP::interaction {
 
         /// Maximum heading misalignment [rad] to treat agent as co-directional with ego lane.
         double codirectional_heading_threshold_rad = 0.75;
+
+        /// Interactive response transition model settings (Independent vs Responsive).
+        ResponseModelConfig response_model;
+
+        /// Mode-switching hysteresis filter settings (applied to stabilized_mode).
+        ModeHysteresisConfig hysteresis;
     };
 
     /**
@@ -80,20 +88,45 @@ namespace MPC_POMDP::interaction {
             void reset();
 
             /**
-             * @brief Updates (or initializes) belief for a single target agent ID from the scene.
-             *
-             * Handles missing observations (agent not in scene or missing kinematics),
-             * stale observations, low-confidence observations (tempered likelihood),
-             * and zero-likelihood extreme outliers deterministically without NaN.
+             * @brief Updates (or initializes) belief for a single target agent ID from the scene
+             * using action-agnostic independent transition (M1 backward-compatible overload).
              */
             AgentIntentBelief updateAgent(const InteractionScene& scene, int64_t agent_id);
+
+            /**
+             * @brief Updates (or initializes) belief for a single target agent ID conditioned on
+             * the ego vehicle's behavior action a^E and optional cooperativeness prior.
+             *
+             * Uses ResponseTransitionModel (Independent or Responsive per config) and updates
+             * the per-agent ModeHysteresisFilter for stabilized_mode.
+             */
+            AgentIntentBelief updateAgent(
+                const InteractionScene& scene,
+                int64_t agent_id,
+                std::optional<decision::EgoBehavior> ego_action,
+                double agent_cooperativeness = 0.5
+            );
+
+            /**
+             * @brief Non-mutating counterfactual prediction: computes predicted maneuver belief
+             * b^-_{t+dt}(z' | b_t, a^E, c_t) for a candidate ego action without altering state.
+             */
+            std::vector<double> predictNextBelief(
+                const InteractionScene& scene,
+                int64_t agent_id,
+                double dt_s,
+                decision::EgoBehavior ego_action,
+                double agent_cooperativeness = 0.5
+            ) const;
 
             /**
              * @brief Updates beliefs for a list of selected agent IDs in deterministic order.
              */
             std::vector<AgentIntentBelief> updateAgents(
                 const InteractionScene& scene,
-                const std::vector<int64_t>& agent_ids
+                const std::vector<int64_t>& agent_ids,
+                std::optional<decision::EgoBehavior> ego_action = std::nullopt,
+                double agent_cooperativeness = 0.5
             );
 
             /**
@@ -115,9 +148,11 @@ namespace MPC_POMDP::interaction {
                 AgentIntentBelief belief;
                 std::optional<AgentKinematicState> last_valid_state;
                 double last_update_time = 0.0;
+                ModeHysteresisFilter hysteresis;
             };
 
             BayesianIntentConfig config_;
+            ResponseTransitionModel response_model_;
             std::unordered_map<int64_t, AgentTrack> tracks_;
 
             std::vector<double> predictPrior(const std::vector<double>& prev_belief, double dt_s) const;

@@ -47,6 +47,9 @@ namespace MPC_POMDP::interaction {
         }
         config_ = config;
         config_.initial_prior = std::move(prior);
+        ResponseModelConfig rm_cfg = config_.response_model;
+        rm_cfg.mode_switch_rate_hz = config_.mode_switch_rate_hz;
+        response_model_.setConfig(rm_cfg);
     }
 
     void BayesianIntentEstimator::reset() {
@@ -186,9 +189,11 @@ namespace MPC_POMDP::interaction {
             ll[static_cast<size_t>(ManeuverMode::KeepLane)] = s;
         }
 
-        // 2. Yield: approaching a conflict zone while decelerating or creeping slowly
+        // 2. Yield: approaching a conflict zone OR interacting in an adjacent merge lane while decelerating/holding back
         {
             double s = 0.0;
+            const bool adjacent_yield_ctx =
+                f.is_codirectional && std::fabs(f.lateral_offset_from_ego_lane_m) > 1.75;
             if (f.approaching_conflict_zone) {
                 if (has_acc) s += gaussianLogPdf(acc, -1.8, 1.0);
                 s += gaussianLogPdf(std::min(f.speed_mps, 12.0), 2.0, 3.5);
@@ -199,8 +204,16 @@ namespace MPC_POMDP::interaction {
                     s += gaussianLogPdf(f.lateral_vel_toward_ego_mps, 0.0, 0.45);
                 }
                 s += 1.2; // Context match: conflict zone present ahead
+            } else if (adjacent_yield_ctx) {
+                // Highway merge-lane yielding: moderate deceleration / holding speed without lateral intrusion
+                if (has_acc) s += gaussianLogPdf(acc, -1.4, 1.0);
+                s += gaussianLogPdf(f.lateral_vel_toward_ego_mps, 0.0, 0.45);
+                s += gaussianLogPdf(abs_hdiff, 0.0, 0.15);
+                if (f.yaw_rate_radps.has_value()) {
+                    s += gaussianLogPdf(abs_yaw_rate, 0.0, 0.12);
+                }
             } else {
-                // Without a conflict zone ahead, Yield is unlikely compared to Brake/KeepLane
+                // In-lane lead vehicle without conflict zone: Yield is unlikely compared to Brake/KeepLane
                 if (has_acc) s += gaussianLogPdf(acc, -1.8, 1.2);
                 s -= 3.5;
             }
@@ -285,6 +298,15 @@ namespace MPC_POMDP::interaction {
         const InteractionScene& scene,
         const int64_t agent_id
     ) {
+        return updateAgent(scene, agent_id, std::nullopt, 0.5);
+    }
+
+    AgentIntentBelief BayesianIntentEstimator::updateAgent(
+        const InteractionScene& scene,
+        const int64_t agent_id,
+        const std::optional<decision::EgoBehavior> ego_action,
+        const double agent_cooperativeness
+    ) {
         if (agent_id < 0 || !std::isfinite(scene.timestamp)) {
             AgentIntentBelief invalid;
             invalid.agent_id = agent_id;
@@ -305,20 +327,15 @@ namespace MPC_POMDP::interaction {
             track.belief.last_outcome = BeliefUpdateOutcome::Initialized;
             track.belief.time_since_last_valid_obs_s = 0.0;
             track.last_update_time = scene.timestamp;
+            track.hysteresis = ModeHysteresisFilter(config_.hysteresis);
         }
 
         const double dt = scene.timestamp - track.last_update_time;
         if (dt < -1e-6) {
-            // Out-of-order / non-monotonic timestamp: reject without corrupting stored belief
             AgentIntentBelief rejected = track.belief;
             rejected.last_outcome = BeliefUpdateOutcome::InvalidInputRejected;
             return rejected;
         }
-
-        // Prediction step
-        std::vector<double> predicted = inserted
-            ? track.belief.mode_probabilities
-            : predictPrior(track.belief.mode_probabilities, dt);
 
         const AgentKinematicState* obs_ptr = scene.findAgent(agent_id);
         ObservationStatus obs_status = ObservationStatus::Missing;
@@ -330,6 +347,31 @@ namespace MPC_POMDP::interaction {
                 config_.min_confidence,
                 config_.full_confidence
             );
+        }
+
+        // Prediction step: conditioned on ego_action + interaction context when provided
+        std::vector<double> predicted = track.belief.mode_probabilities;
+        if (!inserted && dt > 0.0) {
+            if (ego_action.has_value() &&
+                config_.response_model.prediction_mode == PredictionMode::Responsive) {
+                const AgentKinematicState* ctx_agent =
+                    (obs_ptr != nullptr && obs_ptr->hasCompleteKinematics())
+                        ? obs_ptr
+                        : (track.last_valid_state.has_value() ? &(*track.last_valid_state) : nullptr);
+                if (ctx_agent != nullptr) {
+                    const InteractionContext ctx = response_model_.extractContext(
+                        scene, *ctx_agent, agent_cooperativeness
+                    );
+                    const ConditionalTransitionMatrix T_cond = response_model_.computeTransition(
+                        dt, *ego_action, ctx, PredictionMode::Responsive
+                    );
+                    predicted = T_cond.propagate(track.belief.mode_probabilities);
+                } else {
+                    predicted = predictPrior(track.belief.mode_probabilities, dt);
+                }
+            } else {
+                predicted = predictPrior(track.belief.mode_probabilities, dt);
+            }
         }
 
         // Handle missing / stale / invalid observations via prediction-only with explicit expiration
@@ -365,6 +407,8 @@ namespace MPC_POMDP::interaction {
                     track.belief.last_outcome = BeliefUpdateOutcome::MissingObservationPriorOnly;
                 }
             }
+            track.belief.stabilized_mode = track.hysteresis.update(track.belief.mode_probabilities);
+            track.belief.mode_switch_count = track.hysteresis.switchCount();
             return track.belief;
         }
 
@@ -398,6 +442,8 @@ namespace MPC_POMDP::interaction {
             track.belief.last_outcome = BeliefUpdateOutcome::ZeroLikelihoodFallbackPrior;
             track.belief.last_likelihood_sum = 0.0;
             track.belief.time_since_last_valid_obs_s = 0.0;
+            track.belief.stabilized_mode = track.hysteresis.update(track.belief.mode_probabilities);
+            track.belief.mode_switch_count = track.hysteresis.switchCount();
             track.last_update_time = scene.timestamp;
             track.last_valid_state = *obs_ptr;
             return track.belief;
@@ -442,19 +488,55 @@ namespace MPC_POMDP::interaction {
         track.belief.valid = true;
         track.belief.last_likelihood_sum = lik_sum;
         track.belief.time_since_last_valid_obs_s = 0.0;
+        track.belief.stabilized_mode = track.hysteresis.update(track.belief.mode_probabilities);
+        track.belief.mode_switch_count = track.hysteresis.switchCount();
         track.last_update_time = scene.timestamp;
         track.last_valid_state = *obs_ptr;
         return track.belief;
     }
 
+    std::vector<double> BayesianIntentEstimator::predictNextBelief(
+        const InteractionScene& scene,
+        const int64_t agent_id,
+        const double dt_s,
+        const decision::EgoBehavior ego_action,
+        const double agent_cooperativeness
+    ) const {
+        std::vector<double> base_belief = config_.initial_prior;
+        const AgentKinematicState* ctx_agent = scene.findAgent(agent_id);
+        const auto it = tracks_.find(agent_id);
+        if (it != tracks_.end()) {
+            base_belief = it->second.belief.mode_probabilities;
+            if ((!ctx_agent || !ctx_agent->hasCompleteKinematics()) && it->second.last_valid_state.has_value()) {
+                ctx_agent = &(*it->second.last_valid_state);
+            }
+        }
+        if (dt_s <= 0.0) {
+            return base_belief;
+        }
+        if (config_.response_model.prediction_mode == PredictionMode::Responsive &&
+            ctx_agent != nullptr && ctx_agent->hasCompleteKinematics()) {
+            const InteractionContext ctx = response_model_.extractContext(
+                scene, *ctx_agent, agent_cooperativeness
+            );
+            const ConditionalTransitionMatrix T_cond = response_model_.computeTransition(
+                dt_s, ego_action, ctx, PredictionMode::Responsive
+            );
+            return T_cond.propagate(base_belief);
+        }
+        return predictPrior(base_belief, dt_s);
+    }
+
     std::vector<AgentIntentBelief> BayesianIntentEstimator::updateAgents(
         const InteractionScene& scene,
-        const std::vector<int64_t>& agent_ids
+        const std::vector<int64_t>& agent_ids,
+        const std::optional<decision::EgoBehavior> ego_action,
+        const double agent_cooperativeness
     ) {
         std::vector<AgentIntentBelief> out;
         out.reserve(agent_ids.size());
         for (const int64_t id : agent_ids) {
-            out.push_back(updateAgent(scene, id));
+            out.push_back(updateAgent(scene, id, ego_action, agent_cooperativeness));
         }
         return out;
     }

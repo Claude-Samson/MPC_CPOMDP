@@ -80,6 +80,8 @@ namespace MPC_POMDP::interaction {
         BeliefUpdateOutcome last_outcome = BeliefUpdateOutcome::Initialized;
         double last_likelihood_sum = 1.0;
         double time_since_last_valid_obs_s = 0.0;
+        ManeuverMode stabilized_mode = ManeuverMode::KeepLane;
+        int mode_switch_count = 0;
 
         double probability(const ManeuverMode mode) const {
             const size_t idx = static_cast<size_t>(mode);
