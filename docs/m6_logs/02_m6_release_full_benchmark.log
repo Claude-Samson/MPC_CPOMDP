@@ -1,0 +1,67 @@
+=====================================================================
+ M6 FULL RELEASE EVALUATION (Suite: m6-v1.0)
+ Seed: 20270101 | Default H=3 | Default eps=0.05 | Backend: NLOPT
+=====================================================================
+
+=== TABLE 1: 7 SCENARIOS x 3 PLANNERS (20 steps x 5 repeats = 100 cycles each) ===
+| 1_LeadBraking          | RuleBased      | coll=0 | dec_fb=0  | traj_fb=0  | dx=37.291 | minClr=15.370 | maxRisk=0.0000 | sw=0 | P50=0.003 | P95=0.003 | P99=0.004 | Max=0.019 |
+| 1_LeadBraking          | IndependentMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=37.276 | minClr=10.998 | maxRisk=0.0500 | sw=2 | P50=0.225 | P95=0.274 | P99=0.358 | Max=0.475 |
+| 1_LeadBraking          | BeliefAwareMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=37.277 | minClr=10.998 | maxRisk=0.0500 | sw=2 | P50=0.256 | P95=0.336 | P99=0.373 | Max=0.377 |
+| 2_CutIn                | RuleBased      | coll=0 | dec_fb=0  | traj_fb=0  | dx=33.640 | minClr=3.690 | maxRisk=0.0000 | sw=2 | P50=0.005 | P95=0.005 | P99=0.007 | Max=0.012 |
+| 2_CutIn                | IndependentMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=34.602 | minClr=4.120 | maxRisk=0.0500 | sw=3 | P50=0.397 | P95=0.598 | P99=0.603 | Max=0.607 |
+| 2_CutIn                | BeliefAwareMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=35.882 | minClr=3.957 | maxRisk=0.0500 | sw=4 | P50=0.428 | P95=0.899 | P99=0.911 | Max=0.911 |
+| 3_LaneMerge            | RuleBased      | coll=0 | dec_fb=0  | traj_fb=0  | dx=42.566 | minClr=1.600 | maxRisk=0.0000 | sw=0 | P50=0.004 | P95=0.005 | P99=0.005 | Max=0.005 |
+| 3_LaneMerge            | IndependentMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=42.566 | minClr=1.599 | maxRisk=0.0500 | sw=2 | P50=0.585 | P95=0.785 | P99=0.843 | Max=0.929 |
+| 3_LaneMerge            | BeliefAwareMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=42.566 | minClr=1.600 | maxRisk=0.0500 | sw=2 | P50=0.534 | P95=0.709 | P99=1.129 | Max=1.141 |
+| 4_UnprotectedLeftTurn  | RuleBased      | coll=0 | dec_fb=0  | traj_fb=0  | dx=8.977  | minClr=1.600 | maxRisk=0.0000 | sw=0 | P50=0.005 | P95=0.005 | P99=0.006 | Max=0.008 |
+| 4_UnprotectedLeftTurn  | IndependentMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=8.977  | minClr=1.599 | maxRisk=0.0079 | sw=0 | P50=0.200 | P95=0.226 | P99=0.229 | Max=0.230 |
+| 4_UnprotectedLeftTurn  | BeliefAwareMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=8.977  | minClr=1.600 | maxRisk=0.0079 | sw=0 | P50=0.197 | P95=0.235 | P99=0.241 | Max=0.243 |
+| 5_IntersectionCrossing | RuleBased      | coll=0 | dec_fb=0  | traj_fb=0  | dx=8.018  | minClr=1.600 | maxRisk=0.0000 | sw=0 | P50=0.006 | P95=0.006 | P99=0.007 | Max=0.009 |
+| 5_IntersectionCrossing | IndependentMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=8.018  | minClr=1.374 | maxRisk=0.0110 | sw=0 | P50=0.231 | P95=0.265 | P99=0.274 | Max=0.275 |
+| 5_IntersectionCrossing | BeliefAwareMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=8.018  | minClr=1.407 | maxRisk=0.0110 | sw=0 | P50=0.238 | P95=0.308 | P99=0.322 | Max=0.325 |
+| 6_Overtaking           | RuleBased      | coll=0 | dec_fb=0  | traj_fb=0  | dx=30.676 | minClr=1.600 | maxRisk=0.0000 | sw=0 | P50=0.006 | P95=0.006 | P99=0.008 | Max=0.009 |
+| 6_Overtaking           | IndependentMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=16.496 | minClr=1.354 | maxRisk=0.0500 | sw=1 | P50=1.049 | P95=1.307 | P99=1.331 | Max=1.350 |
+| 6_Overtaking           | BeliefAwareMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=16.726 | minClr=1.354 | maxRisk=0.0500 | sw=1 | P50=1.043 | P95=1.151 | P99=1.173 | Max=1.180 |
+| 7_DenseTraffic         | RuleBased      | coll=0 | dec_fb=0  | traj_fb=0  | dx=11.056 | minClr=1.600 | maxRisk=0.0000 | sw=0 | P50=0.011 | P95=0.012 | P99=0.014 | Max=0.015 |
+| 7_DenseTraffic         | IndependentMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=11.636 | minClr=1.599 | maxRisk=0.0500 | sw=3 | P50=0.404 | P95=0.798 | P99=0.804 | Max=0.804 |
+| 7_DenseTraffic         | BeliefAwareMPC | coll=0 | dec_fb=0  | traj_fb=0  | dx=11.636 | minClr=1.598 | maxRisk=0.0500 | sw=3 | P50=0.379 | P95=0.934 | P99=0.941 | Max=0.941 |
+
+=== AGGREGATE LATENCY & FAILURE SUMMARY (700 cycles per planner) ===
+  RuleBased        cycles=700 P50=0.005ms P95=0.011ms P99=0.012ms Max=0.019ms
+  IndependentMPC   cycles=700 P50=0.306ms P95=1.067ms P99=1.270ms Max=1.350ms
+  BeliefAwareMPC   cycles=700 P50=0.329ms P95=1.065ms P99=1.145ms Max=1.180ms
+  BeliefAwareMPC Failure Rates over 700 cycles: collisions=0 risk_violations=0 decision_fallbacks=0 (0.00%) traj_fallbacks=0 (0.00%)
+
+=== FAILURE / FALLBACK CASE LOG (BeliefAwareMPC) ===
+  None (0 decision fallbacks, 0 trajectory fallbacks at default eps=0.05)
+
+=== TABLE 2: ABLATION A — TOP-K SCALING (DenseTraffic 6 Agents, 60 cycles each) ===
+| K=1 | sel=1 | edges=0 | factorBytes=48 | maxRisk=0.0500 | P50=0.255 | P95=0.587 | P99=0.697 |
+| K=2 | sel=2 | edges=1 | factorBytes=480 | maxRisk=0.0500 | P50=0.215 | P95=0.685 | P99=0.767 |
+| K=3 | sel=3 | edges=3 | factorBytes=1296 | maxRisk=0.0500 | P50=0.381 | P95=0.938 | P99=0.964 |
+| K=4 | sel=4 | edges=6 | factorBytes=2496 | maxRisk=0.0500 | P50=0.576 | P95=0.951 | P99=1.006 |
+| K=5 | sel=5 | edges=6 | factorBytes=2544 | maxRisk=0.0500 | P50=0.663 | P95=0.980 | P99=1.049 |
+
+=== TABLE 3: ABLATION B — HORIZON SCALING (IntersectionCrossing K=3, 60 cycles each) ===
+| H=1 | dx=8.018 | maxRisk=0.0037 | dec_fb=0 | P50=0.059 | P95=0.066 | P99=0.071 |
+| H=2 | dx=8.018 | maxRisk=0.0074 | dec_fb=0 | P50=0.144 | P95=0.157 | P99=0.159 |
+| H=3 | dx=8.018 | maxRisk=0.0110 | dec_fb=0 | P50=0.237 | P95=0.260 | P99=0.317 |
+| H=4 | dx=8.018 | maxRisk=0.0147 | dec_fb=0 | P50=0.423 | P95=0.601 | P99=0.606 |
+
+=== TABLE 4: SENSITIVITY D — EPSILON SWEEP (UnprotectedLeftTurn & LaneMerge) ===
+| 4_UnprotectedLeftTurn | eps=0.0050 | maxRisk=0.0050 | resid=0.0000 | yield=20/20 | dx=8.98 | dec_fb=0 | traj_fb=0 |
+| 4_UnprotectedLeftTurn | eps=0.0100 | maxRisk=0.0079 | resid=-0.0021 | yield=20/20 | dx=8.98 | dec_fb=0 | traj_fb=0 |
+| 4_UnprotectedLeftTurn | eps=0.0200 | maxRisk=0.0079 | resid=-0.0121 | yield=20/20 | dx=8.98 | dec_fb=0 | traj_fb=0 |
+| 4_UnprotectedLeftTurn | eps=0.0500 | maxRisk=0.0079 | resid=-0.0421 | yield=20/20 | dx=8.98 | dec_fb=0 | traj_fb=0 |
+| 4_UnprotectedLeftTurn | eps=0.1000 | maxRisk=0.0079 | resid=-0.0921 | yield=20/20 | dx=8.98 | dec_fb=0 | traj_fb=0 |
+| 4_UnprotectedLeftTurn | eps=0.2000 | maxRisk=0.0079 | resid=-0.1921 | yield=20/20 | dx=8.98 | dec_fb=0 | traj_fb=0 |
+| 3_LaneMerge           | eps=0.0050 | maxRisk=0.0050 | resid=0.0000 | yield=13/20 | dx=20.18 | dec_fb=0 | traj_fb=0 |
+| 3_LaneMerge           | eps=0.0100 | maxRisk=0.0100 | resid=0.0000 | yield=11/20 | dx=23.36 | dec_fb=0 | traj_fb=0 |
+| 3_LaneMerge           | eps=0.0200 | maxRisk=0.0200 | resid=0.0000 | yield=0/20 | dx=42.56 | dec_fb=0 | traj_fb=0 |
+| 3_LaneMerge           | eps=0.0500 | maxRisk=0.0500 | resid=0.0000 | yield=0/20 | dx=42.57 | dec_fb=0 | traj_fb=0 |
+| 3_LaneMerge           | eps=0.1000 | maxRisk=0.0680 | resid=-0.0320 | yield=0/20 | dx=42.57 | dec_fb=0 | traj_fb=0 |
+| 3_LaneMerge           | eps=0.2000 | maxRisk=0.0680 | resid=-0.1320 | yield=0/20 | dx=42.57 | dec_fb=0 | traj_fb=0 |
+
+=== TABLE 5: SOLVER BACKEND COMPARISON (NLOPT vs IPOPT, IntersectionCrossing K=3) ===
+| NLOPT | dx=8.018 | maxRisk=0.0110 | dec_fb=0 | P50=0.240 | P95=0.264 | P99=0.264 |
+| IPOPT | dx=8.018 | maxRisk=0.0110 | dec_fb=0 | P50=13.515 | P95=15.180 | P99=15.180 |
