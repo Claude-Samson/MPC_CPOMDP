@@ -35,8 +35,8 @@ namespace MPC_POMDP{
 				//Copy Transition and Reward Matrices
 				for (size_t s1 = 0; s1 < S; ++s1) {
 					transitions_[a](s, s1) = model.getTransitionProbability(s, a, s1);
-					rewards_(s, a) += model.getExpectedReward(s, a, s1) * transitions_[a](s, s1); //This line may not be correct
 				}
+				rewards_(s, a) = model.getExpectedReward(s, a, 0);
                 if ( !isProbability(S, transitions_[a].row(s)) )
                     throw std::invalid_argument("Input transition matrix does not contain valid probabilities.");
                 

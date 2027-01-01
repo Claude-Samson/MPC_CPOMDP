@@ -107,12 +107,14 @@ namespace MPC_POMDP {
     template <typename G>
     size_t sampleProbability(const size_t d, const SparseMatrix2D::ConstRowXpr& in, G& generator) {
         double p = probabilityDistribution(generator);
+        size_t last_col = d > 0 ? d - 1 : 0;
 
-        for ( SparseMatrix2D::ConstRowXpr::InnerIterator i(in, 0); ; ++i ) {
-            if ( i.value() > p ) return i.col();
+        for ( SparseMatrix2D::ConstRowXpr::InnerIterator i(in, 0); i; ++i ) {
+            last_col = static_cast<size_t>(i.col());
+            if ( i.value() > p ) return last_col;
             p -= i.value();
         }
-        return d-1;
+        return last_col;
     }
 
     /**

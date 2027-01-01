@@ -42,10 +42,10 @@ namespace MPC_POMDP{
                     if ( p < 0.0 || p > 1.0 )
                         throw std::invalid_argument("Input transition matrix contains an invalid value.");
 
-                    if ( checkDifferentSmall(0.0, p) ) transitions_[a].insert(s, s1) = p;
-                    const double r = model.getExpectedReward(s, a, s1);
-                    if ( checkDifferentSmall(0.0, r) ) rewards_.coeffRef(s, a) += r * p;
+                    if ( p != 0.0 ) transitions_[a].insert(s, s1) = p;
 				}
+                const double r = model.getExpectedReward(s, a, 0);
+                if ( r != 0.0 ) rewards_.coeffRef(s, a) = r;
                 if ( checkDifferentSmall(1.0, transitions_[a].row(s).sum()) )
                     throw std::invalid_argument("Input transition matrix contains an invalid row.");
                 
@@ -55,7 +55,7 @@ namespace MPC_POMDP{
                     if ( p < 0.0 || p > 1.0 )
                         throw std::invalid_argument("Input observation matrix contains an invalid value.");
 
-                    if ( checkDifferentSmall(0.0, p) ) observations_[a].insert(s, o) = p;
+                    if ( p != 0.0 ) observations_[a].insert(s, o) = p;
                 }
                 if ( checkDifferentSmall(1.0, observations_[a].row(s).sum()) )
                     throw std::invalid_argument("Input observation matrix contains an invalid row.");
@@ -200,7 +200,7 @@ namespace MPC_POMDP{
             for ( size_t a = 0; a < A; ++a ) {
                 for ( size_t s = 0; s < S; ++s ) {
                     const double p = transitions_[a].coeff(s, s1);
-                    if ( checkDifferentSmall(0.0, p) ) trans_end_index_[s1].insert(a, s) = p;
+                    if ( p != 0.0 ) trans_end_index_[s1].insert(a, s) = p;
                 }
             }
         }

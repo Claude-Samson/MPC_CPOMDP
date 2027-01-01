@@ -519,7 +519,7 @@ namespace MPC_POMDP {
             for ( size_t s = 0; s < S; ++s )
                 for ( size_t s1 = 0; s1 < S; ++s1 ) {
                     const double p = t[s][a][s1];
-                    if ( checkDifferentSmall(0.0, p) ) transitions_[a].insert(s, s1) = p;
+                    if ( p != 0.0 ) transitions_[a].insert(s, s1) = p;
             }
             transitions_[a].makeCompressed();
         }
@@ -535,7 +535,7 @@ namespace MPC_POMDP {
                 for ( size_t s1 = 0; s1 < S; ++s1 ) {
                     const double w = r[s][a][s1];
                     const double p = transitions_[a].coeff(s, s1);
-                    if ( checkDifferentSmall(0.0, w) && checkDifferentSmall(0.0, p) ) rewards_.coeffRef(s, a) += w * p;
+                    if ( w != 0.0 && p != 0.0 ) rewards_.coeffRef(s, a) += w * p;
             }
         }
         rewards_.makeCompressed();
@@ -554,7 +554,7 @@ namespace MPC_POMDP {
             for ( size_t s1 = 0; s1 < S; ++s1 )
                 for ( size_t o = 0; o < O; ++o ) {
                     const double p = om[s1][a][o];
-                    if ( checkDifferentSmall(0.0, p) ) observations_[a].insert(s1, o) = p;
+                    if ( p != 0.0 ) observations_[a].insert(s1, o) = p;
             }
             observations_[a].makeCompressed();
         }
